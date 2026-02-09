@@ -1,0 +1,88 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: erp_aero_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+      MYSQL_DATABASE: erp_aero_db
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+      start_period: 30s
+    networks:
+      - erp-network
+
+  minio:
+    image: minio/minio:latest
+    container_name: erp_aero_minio
+    restart: always
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server --console-address ":9001" --address ":9000" /data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    networks:
+      - erp-network
+
+  app:
+    build: .
+    container_name: erp_aero_app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: mysql://admin:admin@db:3306/erp_aero_db?schema=public
+      
+      NODE_ENV: development
+      APPLICATION_PORT: 5000
+      LOG_LEVEL: debug
+      DB_USER: admin
+      DB_PASSWORD: admin
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: erp_aero_db
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      S3_BUCKET_NAME: erp-aero
+      JWT_TOKEN_SECRET: "96516c33957219a2dafe21c4feae6e41c38f908987d96f3412a99786a17dddd4fd5bf7b39afd0d254509cd265e782b5a96712d01a4ce03dfcec94740b9674af7"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+      - ./prisma:/app/prisma
+      - ./dist:/app/dist
+    command: >
+      sh -c "
+        echo 'Ожидание запуска базы данных...' &&
+        sleep 25 &&
+        echo 'Создаем .env файл для Prisma...' &&
+        echo 'DATABASE_URL=mysql://admin:admin@db:3306/erp_aero_db?schema=public' > .env &&
+        echo 'Применение миграций Prisma...' &&
+        npx prisma db push --accept-data-loss &&
+        echo 'Запуск приложения...' &&
+        npx tsx src/index.ts
+      "
+    networks:
+      - erp-network
+
+volumes:
+  db_data:
+  minio_data:
+
+networks:
+  erp-network:
+    driver: bridge
