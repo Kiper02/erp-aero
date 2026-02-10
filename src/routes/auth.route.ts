@@ -186,7 +186,7 @@ router.get("/info", verifyAuth, (req, res, next) => {
 /**
  * @swagger
  * /logout:
- *   get:
+ *   post:
  *     summary: Выход из системы
  *     description: Завершение текущей сессии пользователя
  *     tags: [Auth]
@@ -207,7 +207,7 @@ router.get("/info", verifyAuth, (req, res, next) => {
  *       401:
  *         $ref: '#/components/responses/UnauthorizedError'
  */
-router.get("/logout", verifyAuth, (req, res, next) => {
+router.post("/logout", verifyAuth, (req, res, next) => {
   authController.logout(req, res, next);
 });
 

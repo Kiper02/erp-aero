@@ -30,11 +30,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLoggerMiddleware);
 
-app.use("/", (req: Request, res: Response, next: NextFunction) => {
-  return res.status(200).json({
-    message: "Server is running"
-  })
-})
 app.use("/", authRoute);
 app.use("/file", fileRoute);
 
